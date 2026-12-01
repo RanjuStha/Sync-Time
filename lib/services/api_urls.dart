@@ -16,4 +16,8 @@ class ApiUrls {
   static const String clientSetup = 'client/access';
   static const String employeeSetup = 'employee/access';
   static const String attendanceCreate = 'attendance/create';
+  static const String attendanceUpdate = 'attendance/update';
+  static const String timeclockException = 'attendance/timeclock-exception';
+  static String timeclockApprove(int id) => 'attendance/$id/approved';
+  static String timeclockReject(int id) => 'attendance/$id/rejected';
 }

@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flexyear/utils/app_time.dart';
 import 'package:flexyear/models/client_person.dart';
 import 'package:flexyear/services/client_session.dart';
-import 'client_code_controller.dart';
-import 'package:flexyear/services/client_setup_service.dart';
-import 'package:flexyear/services/app_prefs.dart';
 import 'package:flexyear/services/client_setup_service.dart';
 
 class PinCodeController extends ChangeNotifier {
@@ -50,6 +47,16 @@ class PinCodeController extends ChangeNotifier {
 
   bool get canVerify => pinController.text.trim().isNotEmpty && !isLoading;
 
+  // ---------------- PIN visibility ----------------
+  /// PIN is hidden by default; the eye icon toggles it.
+  bool _pinVisible = false;
+  bool get pinVisible => _pinVisible;
+
+  void togglePinVisibility() {
+    _pinVisible = !_pinVisible;
+    notifyListeners();
+  }
+
   void _onPinChanged() {
     // Clear stale result/error as soon as the user edits the PIN
     if (_person != null || pinError != null) {
@@ -89,35 +96,12 @@ class PinCodeController extends ChangeNotifier {
     }
   }
 
-  // // ---------------- Reset client ----------------
-  // Future<bool> resetClient(String clientCode) async {
-  //   try {
-  //     // TODO: call your reset-client API with clientCode
-  //     await Future.delayed(const Duration(seconds: 1));
-  //     return true;
-  //   } catch (_) {
-  //     return false;
-  //   }
-  // }
-
   /// Re-fetches client data using the token saved in prefs.
   Future<bool> refreshClient() async {
     final result = await ClientSetupService.setupFromSavedToken();
     refreshError = result.error;
     return result.success;
   }
-
-// ---------------- Reset client ----------------
-//   Future<bool> resetClient(String clientCode) async {
-//     try {
-//       // TODO: call your reset-client API with clientCode
-//       await Future.delayed(const Duration(seconds: 1));
-//       await AppPrefs.clearClientToken(); // if reset should forget the client
-//       return true;
-//     } catch (_) {
-//       return false;
-//     }
-//   }
 
   /// Returns null on success, or an error message on failure.
   Future<String?> resetClient(String clientCode) async {
@@ -129,8 +113,11 @@ class PinCodeController extends ChangeNotifier {
     return null;
   }
 
+  /// Empties the PIN and hides it again, ready for the next person.
   void clear() {
-    pinController.clear(); // listener resets person/error
+    _pinVisible = false;
+    pinController.clear(); // listener resets person/error and notifies
+    notifyListeners(); // in case the field was already empty
   }
 
   @override

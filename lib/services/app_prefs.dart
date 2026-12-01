@@ -4,11 +4,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 class PrefKeys {
   PrefKeys._();
 
+  // ---------- Organization ----------
   static const String companyName = 'company_name';
   static const String companyAddress = 'company_address';
   static const String companyTimezone = 'company_timezone';
   static const String companyImage = 'company_image';
   static const String companyId = 'company_id';
+
+  // ---------- Client ----------
+  static const String clientToken = 'client_token';
+  static const String clientCode = 'client_code';
+  static const String photoMandatoryStatus = 'photo_mandatory_status';
+  static const String minLunchTime = 'min_lunch_time';
 }
 
 /// Global preferences helper: AppPrefs.save(...), AppPrefs.get(...)
@@ -36,17 +43,6 @@ class AppPrefs {
     throw ArgumentError('Unsupported type: ${value.runtimeType}');
   }
 
-  /// Removes only the saved organization (used on "Reset Client").
-  static Future<void> clearOrganization() async {
-    await remove(PrefKeys.companyName);
-    await remove(PrefKeys.companyAddress);
-    await remove(PrefKeys.companyTimezone);
-    await remove(PrefKeys.companyImage);
-    await remove(PrefKeys.companyId);
-  }
-
-  /// True when a company was saved (id is stored as a positive int).
-  static bool get hasCompany => companyId > 0;
   /// Returns the saved value, or null if missing / a different type.
   /// Example: AppPrefs.get<String>('key')
   static T? get<T>(String key) {
@@ -67,25 +63,21 @@ class AppPrefs {
 
   static Future<bool> remove(String key) => _prefs.remove(key);
 
-  /// Removes everything (e.g. on "Reset Client").
+  /// Removes everything.
   static Future<bool> clear() => _prefs.clear();
 
-  // ---------------- Organization shortcuts ----------------
+  // ============================================================
+  // ORGANIZATION
+  // ============================================================
   static String get companyName => getString(PrefKeys.companyName);
   static String get companyAddress => getString(PrefKeys.companyAddress);
   static String get companyTimezone => getString(PrefKeys.companyTimezone);
   static String get companyImage => getString(PrefKeys.companyImage);
   static int get companyId => getInt(PrefKeys.companyId);
 
-  // app_prefs.dart
-  static const _kClientToken = 'client_token';
+  /// True when a company was saved (id is stored as a positive int).
+  static bool get hasCompany => companyId > 0;
 
-  static String? get clientToken => _prefs.getString(_kClientToken);
-
-  static Future<void> setClientToken(String token) =>
-      _prefs.setString(_kClientToken, token);
-
-  static Future<void> clearClientToken() => _prefs.remove(_kClientToken);
   /// Saves the fields from the "organizationDetail" object of the API.
   static Future<void> saveOrganization(Map detail) async {
     await save(PrefKeys.companyName, detail['name']?.toString());
@@ -99,5 +91,86 @@ class AppPrefs {
       PrefKeys.companyId,
       int.tryParse(detail['id']?.toString() ?? ''),
     );
+  }
+
+  /// Removes only the saved organization.
+  static Future<void> clearOrganization() async {
+    await remove(PrefKeys.companyName);
+    await remove(PrefKeys.companyAddress);
+    await remove(PrefKeys.companyTimezone);
+    await remove(PrefKeys.companyImage);
+    await remove(PrefKeys.companyId);
+  }
+
+  // ============================================================
+  // CLIENT TOKEN
+  // ============================================================
+  static String? get clientToken => get<String>(PrefKeys.clientToken);
+
+  static Future<bool> setClientToken(String token) =>
+      save(PrefKeys.clientToken, token);
+
+  static Future<bool> clearClientToken() => remove(PrefKeys.clientToken);
+
+  // ============================================================
+  // CLIENT CODE (entered on ClientCodeView, checked on Reset Client)
+  // ============================================================
+  static String? get clientCode => get<String>(PrefKeys.clientCode);
+
+  /// True when a non-empty client code is saved.
+  static bool get hasClientCode => (clientCode ?? '').trim().isNotEmpty;
+
+  static Future<bool> setClientCode(String code) =>
+      save(PrefKeys.clientCode, code.trim());
+
+  static Future<bool> clearClientCode() => remove(PrefKeys.clientCode);
+
+  // ============================================================
+  // CLIENT SETTINGS (from /client/access -> data.clientDetail)
+  // ============================================================
+
+  /// Raw value from the API: "Yes" / "No"
+  static String get photoMandatoryStatus =>
+      getString(PrefKeys.photoMandatoryStatus, defaultValue: 'No');
+
+  /// true when the API says "Yes"
+  static bool get isPhotoMandatory =>
+      photoMandatoryStatus.trim().toLowerCase() == 'yes';
+
+  /// Raw value from the API, e.g. "30 Minutes"
+  static String get minLunchTime => getString(PrefKeys.minLunchTime);
+
+  /// Just the number, e.g. 30 (0 if missing)
+  static int get minLunchMinutes =>
+      int.tryParse(RegExp(r'\d+').firstMatch(minLunchTime)?.group(0) ?? '') ??
+          0;
+
+  /// Saves the settings from the "clientDetail" object of the API.
+  static Future<void> saveClientSettings(Map detail) async {
+    await save(
+      PrefKeys.photoMandatoryStatus,
+      detail['photoMandatoryStatus']?.toString(),
+    );
+    await save(
+      PrefKeys.minLunchTime,
+      detail['min_lunch_time']?.toString(),
+    );
+  }
+
+  static Future<void> clearClientSettings() async {
+    await remove(PrefKeys.photoMandatoryStatus);
+    await remove(PrefKeys.minLunchTime);
+  }
+
+  // ============================================================
+  // RESET CLIENT
+  // ============================================================
+
+  /// Removes everything tied to the current client
+  /// (code, token, settings). Keeps the organization.
+  static Future<void> clearClient() async {
+    await clearClientCode();
+    await clearClientToken();
+    await clearClientSettings();
   }
 }

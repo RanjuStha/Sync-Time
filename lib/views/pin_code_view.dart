@@ -3,12 +3,13 @@ import 'package:flexyear/controllers/pin_code_controller.dart';
 import 'package:flexyear/models/client_person.dart';
 import 'package:flexyear/utils/app_colors.dart';
 import 'package:flexyear/services/app_prefs.dart';
+import 'package:flexyear/services/client_session.dart';
 import 'package:flexyear/utils/app_split_layout.dart';
+import 'package:flexyear/utils/app_strings.dart';
 import 'package:flexyear/utils/app_ui.dart';
 import 'package:flexyear/views/attendance_view.dart';
 import 'package:flexyear/views/language_sheet.dart';
 import 'package:flexyear/views/reset_client_sheet.dart';
-import 'package:flexyear/views/welcome_view.dart';
 
 class PinCodeView extends StatefulWidget {
   const PinCodeView({
@@ -38,14 +39,8 @@ class _PinCodeViewState extends State<PinCodeView> {
         LanguageSheet.show(
           context,
           userName: person.fullName,
-          onSpanish: () {
-            // TODO: switch app locale to Spanish
-            _goToAttendance(person);
-          },
-          onEnglish: () {
-            // TODO: switch app locale to English
-            _goToAttendance(person);
-          },
+          onSpanish: () => _goToAttendance(person, AppLanguage.spanish),
+          onEnglish: () => _goToAttendance(person, AppLanguage.english),
         );
       },
       onClientReset: _handleClientReset,
@@ -58,24 +53,21 @@ class _PinCodeViewState extends State<PinCodeView> {
     super.dispose();
   }
 
-  /// Clears the saved company and returns to the welcome screen.
-  // Future<void> _handleClientReset() async {
-  //   await AppPrefs.clearOrganization();
-  //   if (!mounted) return;
-  //   Navigator.of(context).pushAndRemoveUntil(
-  //     MaterialPageRoute(builder: (_) => const WelcomeView()),
-  //         (route) => false,
-  //   );
-  // }
-
   void _handleClientReset() {
     if (!mounted) return;
     setState(() {}); // rebuild with the newly saved client data
   }
 
-  void _goToAttendance(ClientPerson person) {
+  Future<void> _goToAttendance(ClientPerson person, AppLanguage language) async {
     if (!mounted) return;
-    Navigator.of(context).push(
+
+    // Flush the PIN so it's gone when "Close This Page" returns here.
+    controller.clear();
+
+    // Attendance and its sheets/camera use the chosen language
+    AppStrings.setLanguage(language);
+
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AttendanceView(
           userName: person.fullName,
@@ -87,20 +79,27 @@ class _PinCodeViewState extends State<PinCodeView> {
         ),
       ),
     );
-  }
 
-  // void _showResetSheet() {
-  //   ResetClientSheet.show(
-  //     context,
-  //     onVerify: controller.resetClient,
-  //     onSuccess: controller.onClientReset,
-  //   );
-  // }
+    // Back on the PIN screen: next employee starts in English
+    AppStrings.setLanguage(AppLanguage.english);
+  }
 
   void _showResetSheet() {
     ResetClientSheet.show(
       context,
-      onVerify: controller.resetClient,
+      onVerify: (enteredCode) async {
+        final savedCode = AppPrefs.clientCode;
+
+        if (savedCode == null || enteredCode.trim() != savedCode) {
+          return 'Client code does not match.'; // shown under the field
+        }
+
+        // Match: clear everything tied to the client
+        await AppPrefs.clearClient(); // saved code, token, settings
+        ClientSession.clear(); // in-memory client data
+
+        return null; // success → sheet closes and navigates to ClientCodeView
+      },
     );
   }
 
@@ -144,9 +143,19 @@ class _PinCodeViewState extends State<PinCodeView> {
               icon: Icons.pin,
               errorText: controller.pinError,
               keyboardType: TextInputType.number,
-              obscure: true,
+              obscure: !controller.pinVisible,
               digitsOnly: true,
               scale: scale,
+              suffix: IconButton(
+                tooltip: controller.pinVisible ? 'Hide PIN' : 'Show PIN',
+                icon: Icon(
+                  controller.pinVisible
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: Colors.black45,
+                ),
+                onPressed: controller.togglePinVisibility,
+              ),
             ),
             AppUI.gap(24, scale),
             AppUI.button(

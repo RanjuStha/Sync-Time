@@ -43,65 +43,29 @@ class ClientCodeController extends ChangeNotifier {
   bool _disposed = false;
 
   bool get canSetup => codeController.text.trim().isNotEmpty && !_isLoading;
-
-  // Future<void> setupClient() async {
-  //   if (!canSetup) return;
-  //
-  //   _codeError = null;
-  //   _isLoading = true;
-  //   notifyListeners();
-  //
-  //   try {
-  //     final res = await Api.post(
-  //       ApiUrls.clientSetup,
-  //       body: {'token': codeController.text.trim(),
-  //         'organization_id': AppPrefs.companyId}, // TODO: confirm field name
-  //     );
-  //
-  //     if (res.success) {
-  //       final data = res.map['data'];
-  //       final detail = data is Map ? data['clientDetail'] : null;
-  //
-  //       if (detail is Map) {
-  //         ClientSession.load(data); // <-- replaces the commented saveOrganization
-  //         if (_disposed) return;
-  //         _isLoading = false;
-  //         notifyListeners();
-  //         onVerified?.call();
-  //         return;
-  //       }
-  //       _codeError = 'Invalid response from server.';
-  //     } else {
-  //       _codeError = res.message;
-  //     }
-  //   } catch (e) {
-  //     _codeError = 'Something went wrong. Please try again.';
-  //   }
-  //
-  //   if (_disposed) return;
-  //   _isLoading = false;
-  //   notifyListeners();
-  // }
-
-
   Future<void> setupClient() async {
     if (!canSetup) return;
+
+    final code = codeController.text.trim();
 
     _codeError = null;
     _isLoading = true;
     notifyListeners();
 
-    final result = await ClientSetupService.setup(codeController.text);
+    final result = await ClientSetupService.setup(code);
 
     if (_disposed) return;
-    _isLoading = false;
 
     if (result.success) {
+      await AppPrefs.setClientCode(code); // remembered for the reset check
+      if (_disposed) return;
+      _isLoading = false;
       notifyListeners();
       onVerified?.call();
       return;
     }
 
+    _isLoading = false;
     _codeError = result.error;
     notifyListeners();
   }

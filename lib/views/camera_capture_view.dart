@@ -2,6 +2,7 @@ import 'dart:io' show File, Platform;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flexyear/utils/app_strings.dart';
 import 'package:flexyear/views/camera_capture_macos_view.dart';
 
 /// Full-screen camera. Captures a photo, shows it, and returns
@@ -54,7 +55,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        setState(() => _error = 'No camera found on this device.');
+        setState(() => _error = AppStrings.tr('no_camera'));
         return;
       }
 
@@ -83,13 +84,13 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
       if (!mounted) return;
       setState(() {
         _error = e.code == 'CameraAccessDenied'
-            ? 'Camera permission denied. Please allow camera access in settings.'
-            : 'Could not open the camera (${e.code}).';
+            ? AppStrings.tr('camera_denied')
+            : AppStrings.tr('camera_error_code', {'code': e.code});
       });
     } catch (e, st) {
       debugPrint('Camera init error: $e\n$st');
       if (!mounted) return;
-      setState(() => _error = 'Could not open the camera.\n$e');
+      setState(() => _error = AppStrings.tr('camera_error'));
     }
   }
 
@@ -105,7 +106,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
     } on CameraException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not capture the photo. Try again.')),
+        SnackBar(content: Text(AppStrings.tr('capture_failed'))),
       );
     } finally {
       if (mounted) setState(() => _isCapturing = false);
@@ -225,7 +226,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
           child: OutlinedButton.icon(
             onPressed: () => setState(() => _capturedPath = null),
             icon: const Icon(Icons.refresh),
-            label: const Text('Retake'),
+            label: Text(AppStrings.tr('retake')),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
               backgroundColor: Colors.black45,
@@ -239,7 +240,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
           child: ElevatedButton.icon(
             onPressed: () => Navigator.of(context).pop(path),
             icon: const Icon(Icons.check),
-            label: const Text('Use Photo'),
+            label: Text(AppStrings.tr('use_photo')),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),

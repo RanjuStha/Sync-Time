@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flexyear/utils/app_colors.dart';
 import 'package:flexyear/utils/app_ui.dart';
+import 'package:flexyear/views/client_code_view.dart';
 
 class ResetClientSheet extends StatefulWidget {
   const ResetClientSheet({
@@ -9,8 +10,6 @@ class ResetClientSheet extends StatefulWidget {
     this.onSuccess,
   });
 
-  /// Called with the entered client code. Return true if the reset succeeded.
-  /// Called with the entered client code. Return null on success, or an error message.
   final Future<String?> Function(String clientCode) onVerify;
   /// Called after the sheet closes following a successful reset.
   final VoidCallback? onSuccess;
@@ -55,27 +54,6 @@ class _ResetClientSheetState extends State<ResetClientSheet> {
     super.dispose();
   }
 
-  // Future<void> _verify() async {
-  //   if (!_canVerify) return;
-  //   setState(() {
-  //     _isLoading = true;
-  //     _error = null;
-  //   });
-  //
-  //   final ok = await widget.onVerify(_codeController.text.trim());
-  //   if (!mounted) return;
-  //
-  //   if (ok) {
-  //     Navigator.of(context).pop();
-  //     widget.onSuccess?.call();
-  //   } else {
-  //     setState(() {
-  //       _isLoading = false;
-  //       _error = 'Invalid client code. Please try again.';
-  //     });
-  //   }
-  // }
-
   Future<void> _verify() async {
     if (!_canVerify) return;
     setState(() {
@@ -87,8 +65,19 @@ class _ResetClientSheetState extends State<ResetClientSheet> {
     if (!mounted) return;
 
     if (error == null) {
-      Navigator.of(context).pop();
+      // Grab the navigator before closing the sheet; the sheet's context
+      // is gone after pop().
+      final navigator = Navigator.of(context, rootNavigator: true);
+
+      navigator.pop(); // close the sheet
       widget.onSuccess?.call();
+
+      // Go to ClientCodeView and clear everything behind it,
+      // so Back can't return to the old client's screens.
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const ClientCodeView()),
+            (route) => false,
+      );
     } else {
       setState(() {
         _isLoading = false;

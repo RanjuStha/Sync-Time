@@ -82,6 +82,7 @@ class AppUI {
     Color textColor = Colors.white,
     IconData? icon,
     Widget? leading, // e.g. a flag emoji Text; wins over [icon]
+    String? subtitle, // small second line under the text (e.g. a time)
     double height = 48,
     double fontSize = 15,
     double radius = 8,
@@ -89,8 +90,25 @@ class AppUI {
     double scale = 1,
   }) {
     final k = soft(scale);
-    final lead = leading ??
-        (icon != null ? Icon(icon, size: 20 * k) : null);
+    final lead = leading ?? (icon != null ? Icon(icon, size: 20 * k) : null);
+
+    final title = Text(text, style: TextStyle(fontSize: fontSize * scale));
+    final label = subtitle == null
+        ? title
+        : Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        title,
+        SizedBox(height: 2 * k),
+        Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: fontSize * 0.75 * scale,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
 
     final content = isLoading
         ? SizedBox(
@@ -104,7 +122,7 @@ class AppUI {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (lead != null) ...[lead, SizedBox(width: 8 * k)],
-          Text(text, style: TextStyle(fontSize: fontSize * scale)),
+          label,
         ],
       ),
     );
@@ -196,11 +214,15 @@ class AppUI {
   // ============================================================
   // TEXT FIELD
   // ============================================================
+
+  /// [suffix] is shown at the right end of the field
+  /// (e.g. an eye IconButton to show/hide a PIN).
   static Widget textField(
       BuildContext context, {
         required TextEditingController controller,
         required String hint,
         IconData? icon,
+        Widget? suffix,
         String? errorText,
         TextInputType? keyboardType,
         bool obscure = false,
@@ -228,6 +250,7 @@ class AppUI {
       scrollPadding: EdgeInsets.only(bottom: keyboard + 90),
       decoration: InputDecoration(
         prefixIcon: icon != null ? Icon(icon) : null,
+        suffixIcon: suffix,
         hintText: hint,
         errorText: errorText,
         counterText: '',
@@ -324,9 +347,11 @@ class AppUI {
   // ============================================================
   // LIVE TIME + DATE
   // ============================================================
+  /// [formatDate] overrides the date line (e.g. a Spanish date).
   static Widget dateTime({
     required ValueListenable<DateTime> now,
     double scale = 1,
+    String Function(DateTime)? formatDate,
   }) {
     return ValueListenableBuilder<DateTime>(
       valueListenable: now,
@@ -344,7 +369,7 @@ class AppUI {
             ),
             SizedBox(height: 8 * scale),
             Text(
-              AppDateUtils.formatDate(t),
+              (formatDate ?? AppDateUtils.formatDate)(t),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 18 * scale,

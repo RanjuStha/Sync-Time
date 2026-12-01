@@ -9,8 +9,8 @@ class WelcomeController extends ChangeNotifier {
     codeController.addListener(notifyListeners);
   }
 
-  /// Called after the company code is verified (use it to navigate).
-  /// Receives the response data so the next screen can show real values.
+  /// Called after the company code is verified and saved.
+  /// Use [needsClientSetup] inside it to decide where to navigate.
   final VoidCallback? onVerified;
 
   // ---------- Step ----------
@@ -46,9 +46,17 @@ class WelcomeController extends ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
+  bool _disposed = false;
+
   /// True when a code is typed and nothing is loading
-  bool get canVerify =>
-      codeController.text.trim().isNotEmpty && !_isLoading;
+  bool get canVerify => codeController.text.trim().isNotEmpty && !_isLoading;
+
+  /// True when no client code has been saved yet,
+  /// so the next screen should be ClientCodeView.
+  bool get needsClientSetup {
+    final code = AppPrefs.clientCode;
+    return code == null || code.trim().isEmpty;
+  }
 
   /// Step 1 -> Step 2
   void getStarted() {
@@ -64,34 +72,49 @@ class WelcomeController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final res = await Api.post(
-      ApiUrls.organizationSetup,
-      body: {'token': codeController.text.trim()}, // TODO: your field name
-    );
+    try {
+      final res = await Api.post(
+        ApiUrls.organizationSetup,
+        body: {'token': codeController.text.trim()},
+      );
 
-    if (res.success) {
-      // Response: { data: { organizationDetail: { name, address, ... } } }
-      final data = res.map['data'];
-      final detail = data is Map ? data['organizationDetail'] : null;
+      if (_disposed) return;
 
-      if (detail is Map) {
-        await AppPrefs.saveOrganization(detail);
-        _isLoading = false;
-        notifyListeners();
-        onVerified?.call();
-        return;
+      if (res.success) {
+        // Response: { data: { organizationDetail: { name, address, ... } } }
+        final data = res.map['data'];
+        final detail = data is Map ? data['organizationDetail'] : null;
+
+        if (detail is Map) {
+          await AppPrefs.saveOrganization(detail);
+          if (_disposed) return;
+          _isLoading = false;
+          notifyListeners();
+          onVerified?.call(); // view navigates using needsClientSetup
+          return;
+        }
+        _codeError = 'Invalid response from server.';
+      } else {
+        _codeError = res.message;
       }
-      _codeError = 'Invalid response from server.';
-    } else {
-      _codeError = res.message;
+    } catch (e) {
+      debugPrint('organization setup error: $e');
+      _codeError = 'Could not verify the code. Please try again.';
     }
 
+    if (_disposed) return;
     _isLoading = false;
     notifyListeners();
   }
 
   @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     codeController.dispose();
     super.dispose();
   }

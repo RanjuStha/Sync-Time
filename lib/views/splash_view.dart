@@ -4,6 +4,7 @@ import 'package:flexyear/utils/app_colors.dart';
 import 'package:flexyear/services/app_prefs.dart';
 import 'package:flexyear/utils/app_ui.dart';
 import 'welcome_view.dart';
+import 'client_code_view.dart';
 import 'pin_code_view.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -22,23 +23,47 @@ class _SplashScreenState extends State<SplashScreen> {
     _start();
   }
 
+  String get _companyName => AppPrefs.companyName.isNotEmpty
+      ? AppPrefs.companyName
+      : 'Company Name';
+
+  String get _companyAddress => AppPrefs.companyAddress.isNotEmpty
+      ? AppPrefs.companyAddress
+      : 'Company address, City, Country';
+
+  bool get _hasClientCode {
+    final code = AppPrefs.clientCode;
+    return code != null && code.trim().isNotEmpty;
+  }
+
+  /// Decides the first screen:
+  /// 1. No company saved       -> WelcomeView (company code)
+  /// 2. Company, no client code -> ClientCodeView (client setup)
+  /// 3. Both saved             -> PinCodeView
+  Widget _nextScreen() {
+    if (!AppPrefs.hasCompany) {
+      return const WelcomeView();
+    }
+
+    if (!_hasClientCode) {
+      return ClientCodeView(
+        companyName: _companyName,
+        companyAddress: _companyAddress,
+      );
+    }
+
+    return PinCodeView(
+      companyName: _companyName,
+      companyAddress: _companyAddress,
+    );
+  }
+
   Future<void> _start() async {
     await controller.initApp();
     if (!mounted) return;
 
-    final Widget next = AppPrefs.hasCompany
-        ? PinCodeView(
-      companyName: AppPrefs.companyName.isNotEmpty
-          ? AppPrefs.companyName
-          : 'Company Name',
-      companyAddress: AppPrefs.companyAddress.isNotEmpty
-          ? AppPrefs.companyAddress
-          : 'Company address, City, Country',
-    )
-        : const WelcomeView();
-
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => next),
+      MaterialPageRoute(builder: (_) => _nextScreen()),
     );
   }
 
