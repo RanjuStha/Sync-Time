@@ -339,12 +339,16 @@ class _AttendanceViewState extends State<AttendanceView> {
         return;
       }
 
-      // TODO: send / save the report here once we know where it goes.
-      await _showScreenshotPreview(png);
+      // Preview; tapping OK sends it to the admin (issueTicket)
+      final sent = await _showScreenshotPreview(png);
+      if (sent == true && mounted) {
+        AppUI.snack(context, AppStrings.tr('report_sent'));
+      }
     });
   }
 
-  /// PNG bytes of the page, at the screen's real resolution.
+  /// PNG bytes of the page. Captured at 1x so the upload stays small
+  /// (a tablet screen at full resolution can be several MB in base64).
   Future<Uint8List?> _captureScreenshot() async {
     try {
       // Let the button's pressed state finish drawing first
@@ -354,8 +358,7 @@ class _AttendanceViewState extends State<AttendanceView> {
       as RenderRepaintBoundary?;
       if (boundary == null || !mounted) return null;
 
-      final ratio = MediaQuery.devicePixelRatioOf(context);
-      final image = await boundary.toImage(pixelRatio: ratio);
+      final image = await boundary.toImage(pixelRatio: 1.0);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       return data?.buffer.asUint8List();
@@ -365,56 +368,129 @@ class _AttendanceViewState extends State<AttendanceView> {
     }
   }
 
-  Future<void> _showScreenshotPreview(Uint8List png) {
-    return showDialog<void>(
+  /// Shows the screenshot. OK posts it to issueTicket.
+  /// Returns true when sent; null when dismissed without sending.
+  Future<bool?> _showScreenshotPreview(Uint8List png) {
+    bool isSending = false;
+    String? sendError;
+
+    return showDialog<bool>(
       context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: AppColors.white,
-        insetPadding: const EdgeInsets.all(24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.check_circle, color: AppColors.success),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppUI.label(
-                        AppStrings.tr('screenshot_taken'),
-                        size: 18,
-                        bold: true,
+      barrierDismissible: true, // tap outside = don't send
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          Future<void> send() async {
+            setDialogState(() {
+              isSending = true;
+              sendError = null;
+            });
+            final error = await controller.submitIssueTicket(png);
+            if (!dialogContext.mounted) return;
+
+            if (error == null) {
+              Navigator.of(dialogContext).pop(true);
+            } else {
+              setDialogState(() {
+                isSending = false;
+                sendError = error;
+              });
+            }
+          }
+
+          return PopScope(
+            canPop: !isSending, // can't close while uploading
+            child: Dialog(
+              backgroundColor: AppColors.white,
+              insetPadding: const EdgeInsets.all(24),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.check_circle, color: AppColors.success),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: AppUI.label(
+                              AppStrings.tr('screenshot_taken'),
+                              size: 18,
+                              bold: true,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Flexible(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(8),
+                      const SizedBox(height: 16),
+                      Flexible(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Image.memory(png, fit: BoxFit.contain),
+                          ),
+                        ),
                       ),
-                      child: Image.memory(png, fit: BoxFit.contain),
-                    ),
+                      const SizedBox(height: 16),
+
+                      // What happens with the screenshot
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline,
+                                size: 20, color: AppColors.primary),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                AppStrings.tr('screenshot_admin_note'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  height: 1.4,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      if (sendError != null) ...[
+                        Text(
+                          sendError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.red, fontSize: 13),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+
+                      AppUI.button(
+                        text: AppStrings.tr('ok'),
+                        isLoading: isSending,
+                        onPressed: isSending ? null : send,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                AppUI.button(
-                  text: AppStrings.tr('ok'),
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -703,11 +779,18 @@ class _AttendanceViewState extends State<AttendanceView> {
       // Narrow screens have no left side, so this goes in the header
       compactHeader: _buildCompactHeader,
       // "Close This Page (12s)", without the count while paused
-      // "Close This Page (12s)" with "Report" below it
-      topAction: (scale) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
+      // Top row: "Report" on the left, "Close This Page (12s)" on the right,
+      // at opposite ends so one can't be tapped instead of the other
+      topAction: (scale) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          AppUI.textButton(
+            text: AppStrings.tr('report'),
+            icon: Icons.report_outlined,
+            color: AppColors.danger,
+            onPressed: _isCapturingReport ? null : _onReportPressed,
+            scale: scale,
+          ),
           ValueListenableBuilder<int?>(
             valueListenable: _secondsLeft,
             builder: (context, seconds, _) => AppUI.textButton(
@@ -719,13 +802,6 @@ class _AttendanceViewState extends State<AttendanceView> {
               onPressed: () => Navigator.of(context).pop(),
               scale: scale,
             ),
-          ),
-          AppUI.textButton(
-            text: AppStrings.tr('report'),
-            icon: Icons.report_outlined,
-            color: AppColors.danger,
-            onPressed: _isCapturingReport ? null : _onReportPressed,
-            scale: scale,
           ),
         ],
       ),
@@ -787,7 +863,13 @@ class _AttendanceViewState extends State<AttendanceView> {
               ),
               // Same look as AppUI.textField
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.business_center_outlined),
+                // Space between the icon and the field's left edge
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.only(left: 14, right: 10),
+                  child: Icon(Icons.business_center_outlined),
+                ),
+                prefixIconConstraints: const BoxConstraints(minHeight: 48),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 filled: true,
                 fillColor: AppColors.white,
                 border: OutlineInputBorder(

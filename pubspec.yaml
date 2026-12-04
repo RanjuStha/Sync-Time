@@ -41,6 +41,7 @@ dependencies:
   camera_macos: ^0.1.1
   device_info_plus: ^13.3.0
   camera_windows: ^0.3.1
+  android_id: ^1.0.0
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +67,17 @@ flutter:
 
   assets:
     - assets/images/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

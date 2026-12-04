@@ -27,6 +27,7 @@ class MyApp extends StatelessWidget {
       title: 'Sync Time',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily: 'Inter',
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         appBarTheme: const AppBarTheme(
           backgroundColor: Colors.blue,
@@ -44,18 +45,3 @@ class MyApp extends StatelessWidget {
     );
   }
 }
-//   Widget build(BuildContext context) {
-//     return MaterialApp(
-//       title: 'Sync Time',
-//       debugShowCheckedModeBanner: false,
-//       theme: ThemeData(
-//         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-//         appBarTheme: const AppBarTheme(
-//           backgroundColor: Colors.blue,
-//           foregroundColor: Colors.white,
-//         ),
-//       ),
-//       home: const SplashScreen(),
-//     );
-//   }
-// }

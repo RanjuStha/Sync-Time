@@ -16,6 +16,13 @@ class PrefKeys {
   static const String clientCode = 'client_code';
   static const String photoMandatoryStatus = 'photo_mandatory_status';
   static const String minLunchTime = 'min_lunch_time';
+
+  /// Latest /client/access `data` (employees, users, devices) as JSON.
+  static const String clientAccessData = 'client_access_data';
+
+  // ---------- Device ----------
+  static const String clientDeviceId = 'client_device_id';
+  static const String generatedDeviceId = 'generated_device_id';
 }
 
 /// Global preferences helper: AppPrefs.save(...), AppPrefs.get(...)
@@ -163,14 +170,34 @@ class AppPrefs {
   }
 
   // ============================================================
+  // DEVICE (client/device/create)
+  // ============================================================
+
+  /// This device's id for the current client (0 when not registered).
+  /// Sent as `client_device_id` with attendance.
+  static int get clientDeviceId => getInt(PrefKeys.clientDeviceId);
+
+  static Future<bool> setClientDeviceId(int id) =>
+      save(PrefKeys.clientDeviceId, id);
+
+  /// Fallback device id for platforms without a hardware id (e.g. web).
+  /// Kept on client reset so the device stays the same device.
+  static String? get generatedDeviceId => get<String>(PrefKeys.generatedDeviceId);
+
+  static Future<bool> setGeneratedDeviceId(String id) =>
+      save(PrefKeys.generatedDeviceId, id);
+
+  // ============================================================
   // RESET CLIENT
   // ============================================================
 
   /// Removes everything tied to the current client
-  /// (code, token, settings). Keeps the organization.
+  /// (code, token, settings, device id). Keeps the organization.
   static Future<void> clearClient() async {
     await clearClientCode();
     await clearClientToken();
     await clearClientSettings();
+    await remove(PrefKeys.clientDeviceId);
+    await remove(PrefKeys.clientAccessData);
   }
 }

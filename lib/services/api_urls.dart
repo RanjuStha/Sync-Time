@@ -20,4 +20,6 @@ class ApiUrls {
   static const String timeclockException = 'attendance/timeclock-exception';
   static String timeclockApprove(int id) => 'attendance/$id/approved';
   static String timeclockReject(int id) => 'attendance/$id/rejected';
+  static String issueTicket = 'issue-ticket/create';
+  static const String clientDeviceCreate = 'client/device/create';
 }

@@ -1,16 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'package:camera/camera.dart' show XFile;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flexyear/utils/app_strings.dart';
 import 'package:flexyear/utils/app_time.dart';
 import 'package:flexyear/services/api.dart';
 import 'package:flexyear/services/api_urls.dart';
 import 'package:flexyear/services/app_prefs.dart';
 import 'package:flexyear/services/client_session.dart';
+import 'package:flexyear/services/device_service.dart';
 import 'package:flexyear/models/client_person.dart';
 import 'package:flexyear/models/department.dart';
 import 'package:flexyear/models/timeclock_exception.dart';
@@ -143,33 +142,6 @@ class AttendanceController extends ChangeNotifier {
   String _formatDateTime(DateTime d) =>
       '${_formatDate(d)} ${_two(d.hour)}:${_two(d.minute)}:${_two(d.second)}';
 
-  Future<String> _deviceName() async {
-    try {
-      final info = DeviceInfoPlugin();
-      if (kIsWeb) {
-        final w = await info.webBrowserInfo;
-        return '${w.browserName.name} on ${w.platform ?? 'Web'}'; // e.g. "safari on MacIntel"
-      }
-      if (Platform.isAndroid) {
-        final a = await info.androidInfo;
-        return '${a.manufacturer} ${a.model}'; // e.g. "samsung SM-S948U1"
-      }
-      if (Platform.isIOS) {
-        final i = await info.iosInfo;
-        return i.name; // e.g. "Ranju's iPad"
-      }
-      if (Platform.isMacOS) {
-        final m = await info.macOsInfo;
-        return m.computerName;
-      }
-      if (Platform.isWindows) {
-        final w = await info.windowsInfo;
-        return w.computerName;
-      }
-    } catch (_) {}
-    return 'Unknown';
-  }
-
   /// Reads the captured image and returns it as a base64 data URL.
   /// Works everywhere: a file path on mobile/macOS/Windows, a blob: URL on web.
   Future<String> _imageToBase64(String path) async {
@@ -235,6 +207,28 @@ class AttendanceController extends ChangeNotifier {
     if (sameDay) return time;
 
     return '${AppStrings.shortDate(t)}, $time';
+  }
+
+  // ---------------- Report (issue ticket) ----------------
+  /// POST issueTicket with the Report screenshot as base64.
+  /// Returns null on success, or an error message.
+  Future<String?> submitIssueTicket(Uint8List png) async {
+    try {
+      final res = await Api.post(
+        ApiUrls.issueTicket,
+        body: {
+          'organization_id': AppPrefs.companyId,
+          'client_id': ClientSession.clientDetail['id'],
+          'employee_id': id,
+          'encoded_image': 'data:image/jpeg;base64,${base64Encode(png)}',
+        },
+      );
+      if (_disposed) return null;
+      return res.success ? null : res.message;
+    } catch (e) {
+      debugPrint('issueTicket error: $e');
+      return AppStrings.tr('err_report_send');
+    }
   }
 
   // ---------------- Department ----------------
@@ -498,11 +492,11 @@ class AttendanceController extends ChangeNotifier {
         'auth_id': userId, // user_id
         'organization_id': AppPrefs.companyId,
         'client_id': clientDetail['id'],
-        'client_device_id': 0,
+        'client_device_id': AppPrefs.clientDeviceId, // from client/device/create
         'department_id': _selectedDepartment?.key ?? 0,
         'device_type': 'Tablet',
         'type': 'Tablet',
-        'device_name': await _deviceName(),
+        'device_name': await DeviceService.deviceName(),
         if (action == AttendanceAction.checkIn) 'checkin_message': '',
         if (action == AttendanceAction.checkOut) 'checkout_message': '',
       };

@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flexyear/utils/app_time.dart';
-import 'package:flexyear/services/api_urls.dart';
-import 'package:flexyear/services/api.dart';
 import 'package:flexyear/services/app_prefs.dart';
-import 'package:flexyear/services/client_session.dart';
 import 'package:flexyear/services/client_setup_service.dart';
+import 'package:flexyear/services/device_service.dart';
 
 class ClientCodeController extends ChangeNotifier {
   ClientCodeController({this.onVerified}) {
@@ -43,6 +41,7 @@ class ClientCodeController extends ChangeNotifier {
   bool _disposed = false;
 
   bool get canSetup => codeController.text.trim().isNotEmpty && !_isLoading;
+
   Future<void> setupClient() async {
     if (!canSetup) return;
 
@@ -58,6 +57,14 @@ class ClientCodeController extends ChangeNotifier {
 
     if (result.success) {
       await AppPrefs.setClientCode(code); // remembered for the reset check
+
+      // Register this device with the client (client/device/create).
+      // A failure doesn't block setup; it's retried on the next setup.
+      final deviceError = await DeviceService.register();
+      if (deviceError != null) {
+        debugPrint('device registration failed: $deviceError');
+      }
+
       if (_disposed) return;
       _isLoading = false;
       notifyListeners();
@@ -69,6 +76,7 @@ class ClientCodeController extends ChangeNotifier {
     _codeError = result.error;
     notifyListeners();
   }
+
   @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();

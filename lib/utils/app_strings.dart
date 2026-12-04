@@ -96,6 +96,11 @@ class AppStrings {
       'department': 'Department',
       'report': 'Report',
       'screenshot_taken': 'Screenshot captured',
+      'report_sent': 'Report sent to your administrator',
+      'err_report_send': 'Could not send the report. Please try again.',
+      'screenshot_admin_note':
+      'This screenshot will be sent to your administrator for review. '
+          'They will contact you if any further information or action is required.',
       'screenshot_failed': 'Could not take a screenshot. Please try again.',
       'select_department': 'Select Department',
       'retry': 'Retry',
@@ -179,6 +184,11 @@ class AppStrings {
       'department': 'Departamento',
       'report': 'Reportar',
       'screenshot_taken': 'Captura de pantalla tomada',
+      'report_sent': 'Reporte enviado a su administrador',
+      'err_report_send': 'No se pudo enviar el reporte. Inténtelo de nuevo.',
+      'screenshot_admin_note':
+      'Esta captura de pantalla se enviará a su administrador para su revisión. '
+          'Se comunicará con usted si se requiere más información o alguna acción adicional.',
       'screenshot_failed': 'No se pudo tomar la captura de pantalla. Inténtelo de nuevo.',
       'select_department': 'Seleccione el departamento',
       'retry': 'Reintentar',

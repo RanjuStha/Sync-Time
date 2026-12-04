@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flexyear/controllers/splash_controller.dart';
 import 'package:flexyear/utils/app_colors.dart';
 import 'package:flexyear/services/app_prefs.dart';
+import 'package:flexyear/services/client_session.dart';
 import 'package:flexyear/utils/app_ui.dart';
 import 'welcome_view.dart';
 import 'client_code_view.dart';
@@ -61,6 +62,9 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _start() async {
     await controller.initApp();
     if (!mounted) return;
+
+    // Employees saved from the last /client/access call
+    ClientSession.restore();
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => _nextScreen()),

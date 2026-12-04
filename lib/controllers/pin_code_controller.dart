@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flexyear/utils/app_time.dart';
 import 'package:flexyear/models/client_person.dart';
+import 'package:flexyear/services/app_prefs.dart';
 import 'package:flexyear/services/client_session.dart';
 import 'package:flexyear/services/client_setup_service.dart';
+import 'package:flexyear/services/device_service.dart';
 
 class PinCodeController extends ChangeNotifier {
   PinCodeController({
@@ -16,6 +18,9 @@ class PinCodeController extends ChangeNotifier {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       now.value = AppTime.now();
     });
+
+    // Fetch the latest employees as soon as the PIN screen opens
+    refreshClient();
   }
 
   /// Called with the matched person after a successful verify.
@@ -75,8 +80,10 @@ class PinCodeController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Latest employees from /client/access (also saved to prefs).
+      // If the refresh fails, the last saved list is used instead.
       final refreshed = await refreshClient();
-      if (!refreshed) {
+      if (!refreshed && !ClientSession.hasPeople) {
         pinError = refreshError ?? 'Could not refresh client data.';
         return; // finally block still resets isLoading
       }
@@ -96,11 +103,45 @@ class PinCodeController extends ChangeNotifier {
     }
   }
 
-  /// Re-fetches client data using the token saved in prefs.
+  /// Re-runs the client code API with the saved client code, so any change
+  /// on the server (new employees, settings, devices) is picked up.
+  /// Called when the PIN screen opens and on every Verify.
+  /// ClientSession.load saves the data to prefs, replacing the previous copy.
+  /// Then checks this device against clientDeviceDetail and registers it
+  /// (client/device/create) only if it isn't listed.
   Future<bool> refreshClient() async {
-    final result = await ClientSetupService.setupFromSavedToken();
-    refreshError = result.error;
-    return result.success;
+    try {
+      final savedCode = AppPrefs.clientCode?.trim() ?? '';
+      final result = savedCode.isNotEmpty
+          ? await ClientSetupService.setup(savedCode)
+      // Older installs without a saved code: use the saved token
+          : await ClientSetupService.setupFromSavedToken();
+      refreshError = result.error;
+
+      if (result.success) {
+        // Doesn't hold up the PIN check; no API call when already listed
+        unawaited(_checkDevice());
+      }
+      return result.success;
+    } catch (e) {
+      debugPrint('client refresh error: $e');
+      refreshError = null;
+      return false;
+    }
+  }
+
+  /// One device check at a time (screen open + Verify can overlap).
+  bool _isCheckingDevice = false;
+
+  Future<void> _checkDevice() async {
+    if (_isCheckingDevice) return;
+    _isCheckingDevice = true;
+    try {
+      final error = await DeviceService.register();
+      if (error != null) debugPrint('device registration failed: $error');
+    } finally {
+      _isCheckingDevice = false;
+    }
   }
 
   /// Returns null on success, or an error message on failure.
